@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>每日3次打卡统计助手</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --sub: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --green: #16a34a;
+    --green-soft: #dcfce7;
+    --green-border: #86efac;
+    --red: #dc2626;
+    --red-soft: #fee2e2;
+    --red-border: #fca5a5;
+    --amber: #d97706;
+    --amber-soft: #fef3c7;
+    --radius: 14px;
+    --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+
+  /* 顶部栏 */
+  .header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+    color: #fff;
+    padding: 18px 16px 22px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 4px 16px rgba(30, 58, 138, 0.18);
+  }
+  .header-inner {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .title-wrap h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  .title-meta {
+    margin-top: 4px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.85);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn-ghost {
+    background: rgba(255,255,255,0.16);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.26); }
+
+  /* 3次打卡切换 Tab */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .tab-btn {
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: rgba(255,255,255,0.9);
+    border-radius: 12px;
+    padding: 10px 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.18s;
+  }
+  .tab-btn.active {
+    background: #ffffff;
+    color: #1e3a8a;
+    border-color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.14);
+  }
+  .tab-name { font-size: 14px; font-weight: 700; display: block; }
+  .tab-stat { font-size: 12px; opacity: 0.85; margin-top: 2px; display: block; }
+  .tab-btn.active .tab-stat { color: var(--green); font-weight: 700; opacity: 1; }
+
+  /* 主体容器 */
+  .container {
+    max-width: 960px;
+    margin: 14px auto 0;
+    padding: 0 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0 0 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .card-sub { font-size: 12px; font-weight: 400; color: var(--sub); }
+
+  /* 看板统计条 */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .stat-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .stat-box.ok { background: var(--green-soft); border-color: var(--green-border); }
+  .stat-box.miss { background: var(--red-soft); border-color: var(--red-border); }
+  .stat-box.all { background: var(--primary-soft); border-color: #bfdbfe; }
+  .stat-num { font-size: 20px; font-weight: 800; line-height: 1.2; }
+  .stat-box.ok .stat-num { color: var(--green); }
+  .stat-box.miss .stat-num { color: var(--red); }
+  .stat-box.all .stat-num { color: var(--primary); }
+  .stat-label { font-size: 11px; color: var(--sub); margin-top: 3px; }
+
+  /* 快速输入区 */
+  .input-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .num-input {
+    flex: 1;
+    height: 44px;
+    border: 2px solid #cbd5e1;
+    border-radius: 11px;
+    padding: 0 14px;
+    font-size: 16px;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.15s;
+    min-width: 0;
+  }
+  .num-input:focus { border-color: var(--primary); }
+  .btn {
+    border: none;
+    border-radius: 11px;
+    padding: 0 16px;
+    height: 44px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-light { background: #f1f5f9; color: #334155; border: 1px solid var(--border); height: 34px; padding: 0 12px; font-size: 12px; }
+  .btn-danger-soft { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-border); height: 34px; padding: 0 12px; font-size: 12px; }
+
+  .batch-wrap {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .batch-area {
+    width: 100%;
+    min-height: 68px;
+    border: 1.5px dashed #94a3b8;
+    border-radius: 11px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    resize: vertical;
+    background: #f8fafc;
+    outline: none;
+  }
+  .batch-area:focus { border-color: var(--primary); background: #fff; }
+  .batch-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .order-log {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--sub);
+    background: #f8fafc;
+    border-radius: 9px;
+    padding: 7px 10px;
+    max-height: 58px;
+    overflow-y: auto;
+    line-height: 1.5;
+  }
+
+  /* 未打卡缺号区 */
+  .missing-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 130px;
+    overflow-y: auto;
+  }
+  .tag-miss {
+    background: var(--red-soft);
+    color: var(--red);
+    border: 1px solid var(--red-border);
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+  }
+  .tag-miss:active { transform: scale(0.94); }
+  .all-done {
+    color: var(--green);
+    font-weight: 700;
+    font-size: 14px;
+    padding: 6px 0;
+  }
+  .copy-btns {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* 编号自动打勾网格 */
+  .grid-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+  }
+  .pill {
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: #475569;
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pill.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .num-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+    gap: 8px;
+  }
+  .cell {
+    border: 1.5px solid var(--border);
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 9px 4px 7px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.14s;
+    position: relative;
+  }
+  .cell:hover { border-color: #93c5fd; }
+  .cell:active { transform: scale(0.95); }
+  .cell.checked {
+    background: var(--green-soft);
+    border-color: var(--green-border);
+  }
+  .cell-num {
+    font-size: 17px;
+    font-weight: 800;
+    color: #334155;
+    line-height: 1.2;
+  }
+  .cell.checked .cell-num { color: #14532d; }
+  .cell-mark {
+    font-size: 13px;
+    font-weight: 800;
+    margin-top: 2px;
+    height: 18px;
+    line-height: 18px;
+    color: #cbd5e1;
+  }
+  .cell.checked .cell-mark { color: var(--green); }
+  .cell-dots {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #e2e8f0;
+  }
+  .dot.on { background: var(--green); }
+
+  /* 弹窗（每次打开输入人数） */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 100;
+  }
+  .modal-mask.hidden { display: none; }
+  .modal {
+    background: #fff;
+    width: 100%;
+    max-width: 390px;
+    border-radius: 18px;
+    padding: 22px 20px 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.24);
+  }
+  .modal h2 {
+    margin: 0 0 6px;
+    font-size: 19px;
+    color: var(--text);
+  }
+  .modal p {
+    margin: 0 0 14px;
+    font-size: 13px;
+    color: var(--sub);
+    line-height: 1.5;
+  }
+  .modal-input {
+    width: 100%;
+    height: 48px;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 0 14px;
+    font-size: 20px;
+    font-weight: 800;
+    text-align: center;
+    color: var(--primary);
+    outline: none;
+  }
+  .modal-input:focus { border-color: var(--primary); }
+  .modal-actions {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .modal-actions .btn { width: 100%; }
+  .modal-resume {
+    background: var(--green-soft);
+    color: #166534;
+    border: 1px solid var(--green-border);
+  }
+
+  /* 轻提示 Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(15, 23, 42, 0.9);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s;
+    z-index: 200;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 520px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .num-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div class="header-top">
+      <div class="title-wrap">
+        <h1>每日3次打卡统计助手</h1>
+        <div class="title-meta">
+          <span id="metaDate">日期：--</span>
+          <span id="metaCount">总人数：-- 人（1～--号）</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-ghost" onclick="openSetupModal(false)">改人数</button>
+        <button class="btn-ghost" onclick="exportCSV()">导出表格</button>
+        <button class="btn-ghost" onclick="resetAllRounds()">新的一天</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tab0" onclick="switchRound(0)">
+        <span class="tab-name">第 1 次打卡</span>
+        <span class="tab-stat" id="tabStat0">0 / 0</span>
+      </button>
+      <button class="tab-btn" id="tab1" onclick="switchRound(1)">
+        <span class="tab-name">第 2 次打卡</span>
+        <span class="tab-stat" id="tabStat1">0 / 0</span>
+      </button>
+      <button class="tab-btn" id="tab2" onclick="switchRound(2)">
+        <span class="tab-name">第 3 次打卡</span>
+        <span class="tab-stat" id="tabStat2">0 / 0</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <!-- 实时统计看板 -->
+  <div class="stats-grid">
+    <div class="stat-box ok">
+      <div class="stat-num" id="statChecked">0</div>
+      <div class="stat-label" id="statCheckedLabel">第1次已打卡</div>
+    </div>
+    <div class="stat-box miss">
+      <div class="stat-num" id="statMissing">0</div>
+      <div class="stat-label" id="statMissingLabel">第1次未打卡</div>
+    </div>
+    <div class="stat-box all">
+      <div class="stat-num" id="statFull">0</div>
+      <div class="stat-label">今日3次全勤</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num" id="statTotal">0</div>
+      <div class="stat-label">应打卡总人数</div>
+    </div>
+  </div>
+
+  <!-- 号码录入区 -->
+  <div class="card">
+    <div class="card-title">
+      <span>① 录入打卡号码（不限顺序，谁先打就先录）</span>
+      <button class="btn btn-danger-soft" onclick="clearCurrentRound()">清空本轮</button>
+    </div>
+    <div class="input-row">
+      <input id="singleInput" class="num-input" type="text" inputmode="numeric" placeholder="输入编号后按回车（如：22），可一次输多个用空格隔开" />
+      <button class="btn btn-primary" onclick="submitSingle()">打卡 ✓</button>
+    </div>
+
+    <div class="batch-wrap">
+      <textarea id="batchInput" class="batch-area" placeholder="【批量粘贴区】可直接把群里一竖列或一整段打卡号码粘贴到这里，自动提取所有 1～总人数 的编号并打勾..."></textarea>
+      <div class="batch-bar">
+        <span class="card-sub">支持换行、空格、逗号、顿号分隔，重复号码会自动跳过</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-light" onclick="document.getElementById('batchInput').value=''">清空输入框</button>
+          <button class="btn btn-green" style="height:34px;font-size:13px;padding:0 14px;" onclick="submitBatch()">一键批量打勾</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="order-log" id="orderLog">本轮录入顺序：暂无</div>
+  </div>
+
+  <!-- 未打卡缺号提醒 -->
+  <div class="card">
+    <div class="card-title">
+      <span id="missingTitle">② 本轮未打卡号码（点号码也可直接补打勾）</span>
+      <div class="copy-btns">
+        <button class="btn btn-light" onclick="copyMissing('plain')">复制缺号名单</button>
+        <button class="btn btn-light" onclick="copyMissing('at')">复制 @ 催打卡</button>
+      </div>
+    </div>
+    <div class="missing-tags" id="missingTags"></div>
+  </div>
+
+  <!-- 1~N 自动打勾总表 -->
+  <div class="card">
+    <div class="grid-header-bar">
+      <div class="card-title" style="margin:0;">
+        <span>③ 编号自动打勾表</span>
+        <span class="card-sub">（下方 3 个绿点代表今日第1/2/3次完成情况，点击任意格子可手动切换）</span>
+      </div>
+      <div class="filter-pills">
+        <button class="pill active" id="fltAll" onclick="setFilter('all')">全部</button>
+        <button class="pill" id="fltMiss" onclick="setFilter('miss')">仅看未打</button>
+        <button class="pill" id="fltDone" onclick="setFilter('done')">仅看已打</button>
+      </div>
+    </div>
+    <div class="num-grid" id="numGrid"></div>
+  </div>
+</div>
+
+<!-- 每次打开弹出：输入打卡人数 -->
+<div class="modal-mask" id="setupModal">
+  <div class="modal">
+    <h2>设置本次打卡人数</h2>
+    <p>请输入今天需要打卡的总人数，系统将自动从 <strong>1 号</strong> 开始编号，支持每天 3 次独立统计。</p>
+    <input id="totalInput" class="modal-input" type="number" min="1" max="500" placeholder="例如：41" />
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="confirmTotal(false)">开始新打卡（清空今日数据）</button>
+      <button class="btn modal-resume" id="btnResume" style="display:none;" onclick="confirmTotal(true)">继续上次进度（保留已打勾记录）</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'daily_checkin_h5_v1';
+
+let state = {
+  date: todayStr(),
+  total: 41,
+  currentRound: 0,
+  rounds: [[], [], []] // 每轮按录入先后顺序存编号数组（去重）
+};
+let currentFilter = 'all';
+let toastTimer = null;
+
+function todayStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (saved && Number.isInteger(saved.total) && saved.total >= 1 && Array.isArray(saved.rounds) && saved.rounds.length === 3) {
+        state = saved;
+        if (!state.date) state.date = todayStr();
+      }
+    }
+  } catch (e) {}
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function openSetupModal(isStartup) {
+  const modal = document.getElementById('setupModal');
+  const input = document.getElementById('totalInput');
+  const btnResume = document.getElementById('btnResume');
+  input.value = state.total || 41;
+
+  const hasAny = state.rounds.some(r => r.length > 0);
+  if (hasAny) {
+    btnResume.style.display = 'block';
+    const c0 = state.rounds[0].length, c1 = state.rounds[1].length, c2 = state.rounds[2].length;
+    btnResume.textContent = `保留已打勾记录（${state.total}人：${c0}/${c1}/${c2}）`;
+  } else {
+    btnResume.style.display = isStartup ? 'none' : 'block';
+    if (!isStartup) btnResume.textContent = '取消并返回';
+  }
+  modal.classList.remove('hidden');
+  setTimeout(() => { input.focus(); input.select(); }, 60);
+}
+
+function confirmTotal(keepData) {
+  const val = parseInt(document.getElementById('totalInput').value, 10);
+  if (isNaN(val) || val < 1 || val > 500) {
+    showToast('请输入 1 ～ 500 之间的有效人数');
+    return;
+  }
+  state.date = todayStr();
+  if (keepData) {
+    state.total = val;
+    // 若调小人数，自动过滤越界编号
+    state.rounds = state.rounds.map(arr => arr.filter(n => n >= 1 && n <= val));
+  } else {
+    state.total = val;
+    state.rounds = [[], [], []];
+    state.currentRound = 0;
+  }
+  saveState();
+  document.getElementById('setupModal').classList.add('hidden');
+  render();
+  showToast(`已设为 ${state.total} 人（1～${state.total}号）`);
+  document.getElementById('singleInput').focus();
+}
+
+function switchRound(idx) {
+  state.currentRound = idx;
+  saveState();
+  render();
+  document.getElementById('singleInput').focus();
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.getElementById('fltAll').classList.toggle('active', f === 'all');
+  document.getElementById('fltMiss').classList.toggle('active', f === 'miss');
+  document.getElementById('fltDone').classList.toggle('active', f === 'done');
+  renderGrid();
+}
+
+function extractNumbers(text) {
+  const matches = String(text || '').match(/\d+/g);
+  if (!matches) return [];
+  return matches.map(s => parseInt(s, 10));
+}
+
+function addNumbers(nums) {
+  const roundArr = state.rounds[state.currentRound];
+  const added = [];
+  const dup = [];
+  const invalid = [];
+
+  for (const n of nums) {
+    if (n < 1 || n > state.total) {
+      invalid.push(n);
+    } else if (roundArr.includes(n)) {
+      dup.push(n);
+    } else {
+      roundArr.push(n);
+      added.push(n);
+    }
+  }
+  if (added.length > 0) {
+    saveState();
+    render();
+  }
+  const parts = [];
+  if (added.length > 0) parts.push(`已打勾 ${added.length} 个（${added.slice(0, 6).join('、')}${added.length > 6 ? '…' : ''}）`);
+  if (dup.length > 0) parts.push(`重复跳过 ${dup.length} 个`);
+  if (invalid.length > 0) parts.push(`超出 1~${state.total} 范围 ${invalid.length} 个`);
+  showToast(parts.length ? parts.join('，') : '未识别到有效号码');
+}
+
+function submitSingle() {
+  const input = document.getElementById('singleInput');
+  const nums = extractNumbers(input.value);
+  if (nums.length === 0) {
+    showToast('请输入 1～' + state.total + ' 的编号');
+    input.focus();
+    return;
+  }
+  addNumbers(nums);
+  input.value = '';
+  input.focus();
+}
+
+function submitBatch() {
+  const area = document.getElementById('batchInput');
+  const nums = extractNumbers(area.value);
+  if (nums.length === 0) {
+    showToast('请先粘贴包含号码的内容');
+    return;
+  }
+  addNumbers(nums);
+  area.value = '';
+}
+
+function toggleNum(n) {
+  const arr = state.rounds[state.currentRound];
+  const idx = arr.indexOf(n);
+  if (idx >= 0) {
+    arr.splice(idx, 1);
+    showToast(`已取消 ${n} 号打勾`);
+  } else {
+    arr.push(n);
+    showToast(`${n} 号已打卡 ✓`);
+  }
+  saveState();
+  render();
+}
+
+function clearCurrentRound() {
+  const rName = `第 ${state.currentRound + 1} 次`;
+  if (state.rounds[state.currentRound].length === 0) {
+    showToast(`${rName}本来就是空的`);
+    return;
+  }
+  if (!confirm(`确定要清空【${rName}打卡】的全部记录吗？`)) return;
+  state.rounds[state.currentRound] = [];
+  saveState();
+  render();
+  showToast(`已清空${rName}打卡`);
+}
+
+function resetAllRounds() {
+  if (!confirm('确定开启新的一天吗？将清空今天全部 3 次打卡记录并重新设置人数。')) return;
+  state.rounds = [[], [], []];
+  state.currentRound = 0;
+  state.date = todayStr();
+  saveState();
+  render();
+  openSetupModal(true);
+}
+
+function getMissing(roundIdx) {
+  const set = new Set(state.rounds[roundIdx]);
+  const res = [];
+  for (let i = 1; i <= state.total; i++) {
+    if (!set.has(i)) res.push(i);
+  }
+  return res;
+}
+
+function copyMissing(mode) {
+  const miss = getMissing(state.currentRound);
+  const rNum = state.currentRound + 1;
+  if (miss.length === 0) {
+    showToast(`第 ${rNum} 次已全部打齐，无人缺卡！`);
+    return;
+  }
+  let text = '';
+  if (mode === 'at') {
+    text = miss.map(n => `@${n}`).join(' ') + ` 第${rNum}次打卡还未完成，请及时打卡`;
+  } else {
+    text = `【第${rNum}次打卡统计】已打 ${state.total - miss.length}/${state.total} 人，还差 ${miss.length} 人：${miss.map(n => n + '号').join('、')}`;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast('已复制，直接去微信群粘贴！')).catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); showToast('已复制，直接去微信群粘贴！'); } catch (e) { alert(text); }
+  document.body.removeChild(ta);
+}
+
+function exportCSV() {
+  const s0 = new Set(state.rounds[0]);
+  const s1 = new Set(state.rounds[1]);
+  const s2 = new Set(state.rounds[2]);
+  const lines = ['编号,第1次打卡,第2次打卡,第3次打卡,今日完成'];
+  for (let i = 1; i <= state.total; i++) {
+    const c0 = s0.has(i) ? '✓' : '';
+    const c1 = s1.has(i) ? '✓' : '';
+    const c2 = s2.has(i) ? '✓' : '';
+    const cnt = (c0 ? 1 : 0) + (c1 ? 1 : 0) + (c2 ? 1 : 0);
+    lines.push(`${i},${c0},${c1},${c2},${cnt}/3`);
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `打卡统计_${state.date}_${state.total}人.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  showToast('已导出 Excel 可直接打开的 CSV 表格');
+}
+
+function renderGrid() {
+  const grid = document.getElementById('numGrid');
+  const s0 = new Set(state.rounds[0]);
+  const s1 = new Set(state.rounds[1]);
+  const s2 = new Set(state.rounds[2]);
+  const curSet = new Set(state.rounds[state.currentRound]);
+
+  let html = '';
+  for (let i = 1; i <= state.total; i++) {
+    const isChecked = curSet.has(i);
+    if (currentFilter === 'miss' && isChecked) continue;
+    if (currentFilter === 'done' && !isChecked) continue;
+    html += `
+      <div class="cell ${isChecked ? 'checked' : ''}" onclick="toggleNum(${i})">
+        <div class="cell-num">${i}</div>
+        <div class="cell-mark">${isChecked ? '✓' : '—'}</div>
+        <div class="cell-dots">
+          <span class="dot ${s0.has(i) ? 'on' : ''}"></span>
+          <span class="dot ${s1.has(i) ? 'on' : ''}"></span>
+          <span class="dot ${s2.has(i) ? 'on' : ''}"></span>
+        </div>
+      </div>`;
+  }
+  grid.innerHTML = html || '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:18px 0;">当前筛选下暂无号码</div>';
+}
+
+function render() {
+  document.getElementById('metaDate').textContent = `日期：${state.date}`;
+  document.getElementById('metaCount').textContent = `总人数：${state.total} 人（1～${state.total}号）`;
+
+  for (let r = 0; r < 3; r++) {
+    document.getElementById(`tab${r}`).classList.toggle('active', r === state.currentRound);
+    document.getElementById(`tabStat${r}`).textContent = `${state.rounds[r].length} / ${state.total}`;
+  }
+
+  const curArr = state.rounds[state.currentRound];
+  const miss = getMissing(state.currentRound);
+  const s0 = new Set(state.rounds[0]), s1 = new Set(state.rounds[1]), s2 = new Set(state.rounds[2]);
+  let fullCount = 0;
+  for (let i = 1; i <= state.total; i++) {
+    if (s0.has(i) && s1.has(i) && s2.has(i)) fullCount++;
+  }
+
+  const rLabel = `第${state.currentRound + 1}次`;
+  document.getElementById('statChecked').textContent = curArr.length;
+  document.getElementById('statCheckedLabel').textContent = `${rLabel}已打卡`;
+  document.getElementById('statMissing').textContent = miss.length;
+  document.getElementById('statMissingLabel').textContent = `${rLabel}未打卡`;
+  document.getElementById('statFull').textContent = fullCount;
+  document.getElementById('statTotal').textContent = state.total;
+
+  document.getElementById('orderLog').textContent = curArr.length
+    ? `本轮录入顺序（共${curArr.length}人）：` + curArr.join(' → ')
+    : '本轮录入顺序：暂无';
+
+  document.getElementById('missingTitle').textContent = `② ${rLabel}未打卡号码（差 ${miss.length} 人，点击可直接补打勾）`;
+  const missBox = document.getElementById('missingTags');
+  if (miss.length === 0) {
+    missBox.innerHTML = `<div class="all-done">🎉 ${rLabel}全部 ${state.total} 人已打卡完成！</div>`;
+  } else {
+    missBox.innerHTML = miss.map(n => `<span class="tag-miss" onclick="toggleNum(${n})">${n}号</span>`).join('');
+  }
+
+  renderGrid();
+}
+
+// 回车快捷键绑定
+document.getElementById('singleInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    submitSingle();
+  }
+});
+document.getElementById('totalInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    confirmTotal(false);
+  }
+});
+
+// 页面初始化：加载本地缓存并每次打开弹出设置人数弹窗
+loadState();
+render();
+openSetupModal(true);
+</script>
+</body>
+</html>
